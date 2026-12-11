@@ -1,0 +1,58 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: conduit-migrate
+  labels:
+    app.kubernetes.io/name: conduit
+    app.kubernetes.io/component: migrate
+spec:
+  backoffLimit: 4
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: conduit
+        app.kubernetes.io/component: migrate
+    spec:
+      serviceAccountName: conduit
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: conduit
+          args: ["migrate", "--config", "/etc/conduit/conduit.yaml"]
+          env:
+            - name: CONDUIT_ACTOR
+              value: kubernetes-migrate-job
+          envFrom:
+            - secretRef:
+                name: conduit-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/conduit
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: conduit-config
+            items:
+              - {key: conduit.yaml, path: conduit.yaml}
+              - {key: schema.yaml, path: schema.yaml}
+              - {key: pipeline-client.yaml, path: pipelines/client.yaml}

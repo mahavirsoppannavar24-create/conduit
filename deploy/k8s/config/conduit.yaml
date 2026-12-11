@@ -1,0 +1,192 @@
+# Example deployment: one agency keeps its clients consistent across a CRM,
+# an accounting system, a task tracker and an internal database.
+#
+#   crm    HubSpot companies (origin of customers)
+#   books  QuickBooks Online customers
+#   tasks  ClickUp onboarding tasks
+#   ops    PostgreSQL `clients` table (read through logical replication)
+#   forms  signed webhooks from a sign-up form
+#
+# Every value that identifies an account (portal id, realm id, list id, team
+# id) is a placeholder. Secrets are never written here: `${env:NAME}` reads
+# the variable at start, and conduitd refuses to start when one is missing.
+# `.env.example` lists the variables.
+
+database:
+  url: ${env:CONDUIT_DATABASE_URL}
+  max_conns: 24
+  statement_timeout: 30s
+
+http:
+  listen: ":18300"
+  # The externally visible address of the listener above. HubSpot signs the
+  # request URL, so this must be exactly what the provider calls, and the
+  # OAuth redirect URI of every provider app is this value + /oauth/callback.
+  public_base_url: https://sync.example.com
+  max_body_bytes: 1048576
+  ingest_timeout: 3s
+
+admin:
+  # Metrics, /healthz and /readyz. Keep this off the public network.
+  listen: ":18301"
+
+workers:
+  entity: 8
+  fetch: 4
+  lease_ttl: 90s
+  renew_margin: 20s
+  claim_batch: 8
+  turn_events: 256
+  lane_parallelism: 4
+  idle_poll: 2s
+
+intents:
+  backoff_base: 1s
+  backoff_max: 15m
+  max_attempts: 20
+  dependency_recheck: 5m
+
+backpressure:
+  high_watermark: 50000
+  low_watermark: 25000
+  ingress_reject_at: 200000
+
+retention:
+  events: 720h
+  inbox: 168h
+  intents: 336h
+
+reconcile:
+  interval: 24h
+  page_delay: 250ms
+
+telemetry:
+  log_level: info
+  log_format: json
+  otlp_endpoint: ""
+  service_name: conduitd
+  trace_sample_ratio: 1
+
+# Envelope encryption of stored OAuth tokens. Each key is 32 random bytes,
+# base64-encoded; `current` encrypts new data, the others only decrypt, so a
+# key can be rotated by adding one, switching `current` and running
+# `conduitctl secrets rewrap`.
+secrets:
+  provider: local
+  local:
+    current: k1
+    keys:
+      k1: ${env:CONDUIT_KEK_K1}
+
+schema: schema.yaml
+pipelines:
+  - pipelines/*.yaml
+
+tenants:
+  - id: example-agency
+    connections:
+      - id: crm
+        kind: hubspot
+        settings:
+          portal_id: "12345678"
+          objects:
+            companies:
+              properties: [name, domain, lifecyclestage]
+        auth:
+          type: oauth2
+          client_id: ${env:HUBSPOT_CLIENT_ID}
+          client_secret: ${env:HUBSPOT_CLIENT_SECRET}
+          scopes:
+            - crm.objects.companies.read
+            - crm.objects.companies.write
+            - crm.schemas.companies.read
+        # HubSpot signs webhooks with the app's client secret.
+        webhook:
+          secret: ${env:HUBSPOT_CLIENT_SECRET}
+        poll:
+          interval: 1m
+          overlap: 2m
+          settle: 30s
+        max_in_flight: 4
+        request_timeout: 30s
+
+      - id: books
+        kind: qbo
+        settings:
+          realm_id: "9130350000000000"
+          environment: production
+          objects: [Customer]
+        auth:
+          type: oauth2
+          client_id: ${env:QBO_CLIENT_ID}
+          client_secret: ${env:QBO_CLIENT_SECRET}
+        # The verifier token shown in the Intuit developer dashboard.
+        webhook:
+          secret: ${env:QBO_WEBHOOK_VERIFIER_TOKEN}
+        poll:
+          interval: 5m
+          overlap: 5m
+          settle: 30s
+        max_in_flight: 4
+        request_timeout: 30s
+
+      - id: tasks
+        kind: clickup
+        settings:
+          team_id: "9000000"
+          list_ids: ["901234567890"]
+          # Id of a custom field of type text on the list above; it holds the
+          # Conduit entity id of the task.
+          identity_field_id: 0a52c486-5f05-403b-b4fd-c512ff05131c
+          # 100 for Free, Unlimited and Business; see the ClickUp rate limits.
+          rate_per_minute: 100
+        auth:
+          type: token
+          token: ${env:CLICKUP_API_TOKEN}
+        webhook:
+          secret: ${env:CLICKUP_WEBHOOK_SECRET}
+        poll:
+          interval: 2m
+          overlap: 2m
+          settle: 30s
+        max_in_flight: 4
+        request_timeout: 30s
+
+      - id: ops
+        kind: postgres
+        settings:
+          dsn: ${env:OPS_DATABASE_URL}
+          # Created by ops-db/schema.sql. Its presence turns on change
+          # capture through logical replication.
+          publication: conduit_ops
+          slot: conduit_ops
+          tables:
+            clients:
+              schema: public
+              table: clients
+              primary_key: id
+              identity_column: conduit_id
+              columns: [name, domain, stage, balance, onboarded_at]
+        auth:
+          type: none
+        max_in_flight: 4
+        request_timeout: 30s
+
+      - id: forms
+        kind: webhook
+        settings:
+          scheme: standard_webhooks
+          objects:
+            client:
+              match_type: [client.submitted]
+              type_pointer: /type
+              record_pointer: /data
+              id_pointer: /data/id
+              version_pointer: /data/updated_at
+              modified_pointer: /data/updated_at
+              deleted_types: [client.deleted]
+        auth:
+          type: none
+        webhook:
+          # Standard Webhooks secret: "whsec_" followed by base64.
+          secret: ${env:FORMS_WEBHOOK_SECRET}

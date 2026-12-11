@@ -1,0 +1,40 @@
+# Deploy with:
+#
+#   kubectl apply -f secret.yaml          # created from secret.template.yaml
+#   kubectl apply -k deploy/k8s
+#
+# Schema migrations run in the conduit-migrate Job. Pods started before it
+# completes refuse to run ("run conduitd migrate") and restart until the
+# schema is current, so applying everything at once converges. A finished Job
+# cannot be changed in place; delete it before applying a new version:
+#
+#   kubectl -n conduit delete job conduit-migrate --ignore-not-found
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: conduit
+
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - migrate-job.yaml
+  - deployment.yaml
+  - service.yaml
+  - poddisruptionbudget.yaml
+  - networkpolicy.yaml
+
+# The configuration files are copies of examples/agency-onboarding (a test
+# keeps them equal): kustomize cannot read files outside this directory. The
+# generated name carries a content hash, so a changed configuration rolls the
+# Deployment.
+configMapGenerator:
+  - name: conduit-config
+    files:
+      - conduit.yaml=config/conduit.yaml
+      - schema.yaml=config/schema.yaml
+      - pipeline-client.yaml=config/pipelines/client.yaml
+
+# Replace with the image you built from deploy/Dockerfile and pushed.
+images:
+  - name: conduit
+    newName: registry.example.com/conduit
+    newTag: "0.1.0"

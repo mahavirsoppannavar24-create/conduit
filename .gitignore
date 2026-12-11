@@ -1,0 +1,40 @@
+# Build output
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+*.prof
+*.pprof
+
+# Local environment and secrets (.env.example is tracked)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+/local/
+
+# Caches and virtual environments of auxiliary tooling
+.cache/
+.venv/
+venv/
+__pycache__/
+node_modules/
+
+# Run artefacts
+*.log
+/tmp/
+
+# TLC model checker artefacts (the recorded outputs spec/tla/tlc-output*.txt are kept)
+spec/tla/states/
+spec/tla/*.toolbox/
+spec/tla/**/*_TTrace_*.tla
+spec/tla/**/*.bin
+spec/tla/*.run.txt
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

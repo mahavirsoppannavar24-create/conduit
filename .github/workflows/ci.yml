@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CONDUIT_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Logical decoding needs server settings that a service container cannot
+      # take as arguments, so the server is started with docker run. Trust
+      # authentication is limited to this throwaway container.
+      - name: Start PostgreSQL with logical decoding
+        run: |
+          docker run -d --name conduit-postgres -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_HOST_AUTH_METHOD=trust \
+            postgres:19 \
+            -c wal_level=logical -c max_wal_senders=10 -c max_replication_slots=10
+          for i in $(seq 1 30); do
+            docker exec conduit-postgres pg_isready -U postgres && exit 0
+            sleep 1
+          done
+          docker logs conduit-postgres
+          exit 1
+
+      - name: Format, vet, lint, test, build
+        run: make fmt-check vet lint test build
+
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker rm -f conduit-postgres
+
+  deploy-definitions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image
+        run: docker build -f deploy/Dockerfile -t conduit:ci .
+
+      - name: Check the Compose file
+        run: |
+          cp .env.example .env
+          docker compose --env-file .env -f deploy/docker-compose.yml config --quiet
+
+      - name: Render the Kubernetes manifests
+        run: kubectl kustomize deploy/k8s > /dev/null

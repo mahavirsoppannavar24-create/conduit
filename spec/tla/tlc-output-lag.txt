@@ -1,0 +1,388 @@
+$ make tla-lag TLA2TOOLS_JAR=$TLA2TOOLS_JAR   # TLC exit 12 (counterexample) is the expected outcome; the target then exits 0
+TLC2 Version 2026.12.06.053005 (rev: ee917f6)
+Running breadth-first search Model-Checking with fp 36 and seed 2169417326713336161 with 4 workers on 10 cores with 3641MB heap and 64MB offheap memory [pid] (Mac OS X 27.2.1 aarch64, Eclipse Adoptium 21.0.13.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Parsing file spec/tla/IntentProtocol.tla
+Parsing file <tmp>/Integers.tla (jar:file:$TLA2TOOLS_JAR!/tla2sany/StandardModules/Integers.tla)
+Parsing file <tmp>/Sequences.tla (jar:file:$TLA2TOOLS_JAR!/tla2sany/StandardModules/Sequences.tla)
+Parsing file <tmp>/FiniteSets.tla (jar:file:$TLA2TOOLS_JAR!/tla2sany/StandardModules/FiniteSets.tla)
+Parsing file <tmp>/TLC.tla (jar:file:$TLA2TOOLS_JAR!/tla2sany/StandardModules/TLC.tla)
+Parsing file <tmp>/_TLCTrace.tla (jar:file:$TLA2TOOLS_JAR!/tla2sany/StandardModules/_TLCTrace.tla)
+Parsing file <tmp>/Naturals.tla (jar:file:$TLA2TOOLS_JAR!/tla2sany/StandardModules/Naturals.tla)
+Parsing file <tmp>/TLCExt.tla (jar:file:$TLA2TOOLS_JAR!/tla2sany/StandardModules/TLCExt.tla)
+Semantic processing of module Naturals
+Semantic processing of module Integers
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module TLCExt
+Semantic processing of module _TLCTrace
+Semantic processing of module IntentProtocol
+Linting of module TLCExt
+Linting of module _TLCTrace
+Linting of module IntentProtocol
+Starting... (2026-12-10 20:10:11)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-10 20:10:11.
+Error: Invariant NoDuplicateCreate is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ recs = <<>>
+/\ imiss = 0
+/\ ist = "PLANNED"
+/\ mech = "lookup"
+/\ ifence = 0
+/\ inext = 0
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 0
+/\ clock = 0
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "idle" @@ w2 :> "idle")
+/\ net = [fence |-> 0, active |-> FALSE, sent |-> 0, from |-> None]
+/\ wfence = (w1 :> 0 @@ w2 :> 0)
+/\ lease = [owner |-> None, fence |-> 0, expires |-> 0, queued |-> TRUE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 2: <Tick line 119, col 5 to line 122, col 85 of module IntentProtocol>
+/\ recs = <<>>
+/\ imiss = 0
+/\ ist = "PLANNED"
+/\ mech = "lookup"
+/\ ifence = 0
+/\ inext = 0
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 0
+/\ clock = 1
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "idle" @@ w2 :> "idle")
+/\ net = [fence |-> 0, active |-> FALSE, sent |-> 0, from |-> None]
+/\ wfence = (w1 :> 0 @@ w2 :> 0)
+/\ lease = [owner |-> None, fence |-> 0, expires |-> 0, queued |-> TRUE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 3: <Claim(w1) line 126, col 5 to line 133, col 94 of module IntentProtocol>
+/\ recs = <<>>
+/\ imiss = 0
+/\ ist = "PLANNED"
+/\ mech = "lookup"
+/\ ifence = 0
+/\ inext = 0
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 0
+/\ clock = 1
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "fold" @@ w2 :> "idle")
+/\ net = [fence |-> 0, active |-> FALSE, sent |-> 0, from |-> None]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 4: <Fold(w1) line 146, col 5 to line 155, col 21 of module IntentProtocol>
+/\ recs = <<>>
+/\ imiss = 0
+/\ ist = "PLANNED"
+/\ mech = "lookup"
+/\ ifence = 0
+/\ inext = 0
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 0
+/\ clock = 1
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "hold" @@ w2 :> "idle")
+/\ net = [fence |-> 0, active |-> FALSE, sent |-> 0, from |-> None]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 5: <Send(w1) line 159, col 5 to line 167, col 21 of module IntentProtocol>
+/\ recs = <<>>
+/\ imiss = 0
+/\ ist = "SENDING"
+/\ mech = "lookup"
+/\ ifence = 1
+/\ inext = 0
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 1
+/\ clock = 1
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "wait" @@ w2 :> "idle")
+/\ net = [fence |-> 1, active |-> TRUE, sent |-> 1, from |-> w1]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 6: <Tick line 119, col 5 to line 122, col 85 of module IntentProtocol>
+/\ recs = <<>>
+/\ imiss = 0
+/\ ist = "SENDING"
+/\ mech = "lookup"
+/\ ifence = 1
+/\ inext = 0
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 1
+/\ clock = 2
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "wait" @@ w2 :> "idle")
+/\ net = [fence |-> 1, active |-> TRUE, sent |-> 1, from |-> w1]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 7: <Process line 172, col 5 to line 190, col 74 of module IntentProtocol>
+/\ recs = <<2>>
+/\ imiss = 0
+/\ ist = "SENDING"
+/\ mech = "lookup"
+/\ ifence = 1
+/\ inext = 0
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 1
+/\ clock = 2
+/\ resp = (w1 :> "uncertain" @@ w2 :> "none")
+/\ pc = (w1 :> "outcome" @@ w2 :> "idle")
+/\ net = [fence |-> 1, active |-> FALSE, sent |-> 1, from |-> w1]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 1 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 8: <Tick line 119, col 5 to line 122, col 85 of module IntentProtocol>
+/\ recs = <<2>>
+/\ imiss = 0
+/\ ist = "SENDING"
+/\ mech = "lookup"
+/\ ifence = 1
+/\ inext = 0
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 1
+/\ clock = 3
+/\ resp = (w1 :> "uncertain" @@ w2 :> "none")
+/\ pc = (w1 :> "outcome" @@ w2 :> "idle")
+/\ net = [fence |-> 1, active |-> FALSE, sent |-> 1, from |-> w1]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 1 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 9: <Outcome(w1) line 201, col 5 to line 217, col 21 of module IntentProtocol>
+/\ recs = <<2>>
+/\ imiss = 0
+/\ ist = "UNKNOWN"
+/\ mech = "lookup"
+/\ ifence = 1
+/\ inext = 3
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 1
+/\ clock = 3
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "hold" @@ w2 :> "idle")
+/\ net = [fence |-> 1, active |-> FALSE, sent |-> 1, from |-> w1]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 10: <VerifyRead(w1) line 223, col 5 to line 230, col 103 of module IntentProtocol>
+/\ recs = <<2>>
+/\ imiss = 0
+/\ ist = "UNKNOWN"
+/\ mech = "lookup"
+/\ ifence = 1
+/\ inext = 3
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 1
+/\ clock = 3
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "vcommit" @@ w2 :> "idle")
+/\ net = [fence |-> 1, active |-> FALSE, sent |-> 1, from |-> w1]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 11: <VerifyCommit(w1) line 236, col 5 to line 254, col 21 of module IntentProtocol>
+/\ recs = <<2>>
+/\ imiss = 1
+/\ ist = "UNKNOWN"
+/\ mech = "lookup"
+/\ ifence = 1
+/\ inext = 5
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 1
+/\ clock = 3
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "hold" @@ w2 :> "idle")
+/\ net = [fence |-> 1, active |-> FALSE, sent |-> 1, from |-> w1]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 12: <Tick line 119, col 5 to line 122, col 85 of module IntentProtocol>
+/\ recs = <<2>>
+/\ imiss = 1
+/\ ist = "UNKNOWN"
+/\ mech = "lookup"
+/\ ifence = 1
+/\ inext = 5
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 1
+/\ clock = 4
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "hold" @@ w2 :> "idle")
+/\ net = [fence |-> 1, active |-> FALSE, sent |-> 1, from |-> w1]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 13: <Tick line 119, col 5 to line 122, col 85 of module IntentProtocol>
+/\ recs = <<2>>
+/\ imiss = 1
+/\ ist = "UNKNOWN"
+/\ mech = "lookup"
+/\ ifence = 1
+/\ inext = 5
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 1
+/\ clock = 5
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "hold" @@ w2 :> "idle")
+/\ net = [fence |-> 1, active |-> FALSE, sent |-> 1, from |-> w1]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 14: <VerifyRead(w1) line 223, col 5 to line 230, col 103 of module IntentProtocol>
+/\ recs = <<2>>
+/\ imiss = 1
+/\ ist = "UNKNOWN"
+/\ mech = "lookup"
+/\ ifence = 1
+/\ inext = 5
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 1
+/\ clock = 5
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "vcommit" @@ w2 :> "idle")
+/\ net = [fence |-> 1, active |-> FALSE, sent |-> 1, from |-> w1]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 15: <VerifyCommit(w1) line 236, col 5 to line 254, col 21 of module IntentProtocol>
+/\ recs = <<2>>
+/\ imiss = 1
+/\ ist = "PLANNED"
+/\ mech = "lookup"
+/\ ifence = 1
+/\ inext = 5
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 1
+/\ clock = 5
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "hold" @@ w2 :> "idle")
+/\ net = [fence |-> 1, active |-> FALSE, sent |-> 1, from |-> w1]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 16: <Send(w1) line 159, col 5 to line 167, col 21 of module IntentProtocol>
+/\ recs = <<2>>
+/\ imiss = 0
+/\ ist = "SENDING"
+/\ mech = "lookup"
+/\ ifence = 1
+/\ inext = 5
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 5
+/\ clock = 5
+/\ resp = (w1 :> "none" @@ w2 :> "none")
+/\ pc = (w1 :> "wait" @@ w2 :> "idle")
+/\ net = [fence |-> 1, active |-> TRUE, sent |-> 5, from |-> w1]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 0 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+State 17: <Process line 172, col 5 to line 190, col 74 of module IntentProtocol>
+/\ recs = <<2, 5>>
+/\ imiss = 0
+/\ ist = "SENDING"
+/\ mech = "lookup"
+/\ ifence = 1
+/\ inext = 5
+/\ link = 0
+/\ reqSeen = FALSE
+/\ isent = 5
+/\ clock = 5
+/\ resp = (w1 :> "ok" @@ w2 :> "none")
+/\ pc = (w1 :> "outcome" @@ w2 :> "idle")
+/\ net = [fence |-> 1, active |-> FALSE, sent |-> 5, from |-> w1]
+/\ wfence = (w1 :> 1 @@ w2 :> 0)
+/\ lease = [owner |-> w1, fence |-> 1, expires |-> 3, queued |-> FALSE, due |-> 0]
+/\ fenceOK = TRUE
+/\ shadow = "none"
+/\ respRec = (w1 :> 2 @@ w2 :> 0)
+/\ vres = (w1 :> 0 @@ w2 :> 0)
+
+580620 states generated, 186390 distinct states found, 69658 states left on queue.
+The depth of the complete state graph search is 19.
+Finished in 00s at (2026-12-10 20:10:12)
+Trace exploration spec path: ./IntentProtocol_TTrace_1796955011.tla

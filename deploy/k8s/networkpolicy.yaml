@@ -1,0 +1,31 @@
+# Conduit accepts webhooks on the public port from anywhere (providers reach it
+# through the cluster's ingress), serves the admin port to the monitoring
+# namespace only, and may call out to DNS, HTTPS providers and PostgreSQL.
+# Adjust the egress rules to where the databases of your deployment run.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: conduit
+  labels:
+    app.kubernetes.io/name: conduit
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: conduit
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - {protocol: TCP, port: 18300}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 18301}
+  egress:
+    - ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - ports:
+        - {protocol: TCP, port: 443}
+        - {protocol: TCP, port: 5432}

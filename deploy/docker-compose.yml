@@ -1,0 +1,105 @@
+# A complete local deployment of the agency-onboarding example: Conduit, its
+# state database, and the operations database that the example reads through
+# logical replication.
+#
+# From the repository root:
+#
+#   cp .env.example .env        # then replace every CHANGE_ME value
+#   docker compose --env-file .env -f deploy/docker-compose.yml up --build
+#
+# The provider connections of the example (HubSpot, QuickBooks Online,
+# ClickUp) need real credentials and a public_base_url that the providers can
+# reach; without them conduitd still starts and the database-backed parts
+# work. Published ports are bound to the loopback interface.
+
+name: conduit
+
+services:
+  postgres:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: conduit
+      POSTGRES_DB: conduit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      # PostgreSQL 18 and later keep the data directory in a versioned
+      # subdirectory of /var/lib/postgresql, which is where the volume goes.
+      - conduit-state:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:18302:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U conduit -d conduit"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # The image stops PostgreSQL with SIGINT (fast shutdown); give it time.
+    stop_grace_period: 30s
+
+  # The operations database of the example. Logical decoding is what lets
+  # Conduit read its changes without polling.
+  ops-postgres:
+    image: postgres:19
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+    environment:
+      # The initial user is a superuser with the REPLICATION attribute, which
+      # is enough for the example. Production setups use a dedicated role
+      # (see ops-db/schema.sql).
+      POSTGRES_USER: conduit_ops
+      POSTGRES_DB: ops
+      POSTGRES_PASSWORD: ${OPS_POSTGRES_PASSWORD:?set OPS_POSTGRES_PASSWORD in .env}
+    volumes:
+      - conduit-ops:/var/lib/postgresql
+      - ../examples/agency-onboarding/ops-db/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+    ports:
+      - "127.0.0.1:18303:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U conduit_ops -d ops"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    stop_grace_period: 30s
+
+  conduitd:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        VERSION: ${CONDUIT_VERSION:-dev}
+    image: conduit:${CONDUIT_VERSION:-dev}
+    restart: unless-stopped
+    command: ["run", "--config", "/etc/conduit/conduit.yaml", "--migrate"]
+    env_file:
+      - ../.env
+    environment:
+      # Service names replace the host names of a standalone setup.
+      CONDUIT_DATABASE_URL: postgres://conduit:${POSTGRES_PASSWORD}@postgres:5432/conduit?sslmode=disable
+      OPS_DATABASE_URL: postgres://conduit_ops:${OPS_POSTGRES_PASSWORD}@ops-postgres:5432/ops?sslmode=disable
+    volumes:
+      - ../examples/agency-onboarding:/etc/conduit:ro
+    ports:
+      - "127.0.0.1:18300:18300"
+      - "127.0.0.1:18301:18301"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ops-postgres:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # Longer than the 20 s the process allows itself for draining.
+    stop_grace_period: 30s
+
+volumes:
+  conduit-state:
+  conduit-ops:

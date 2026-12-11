@@ -1,0 +1,100 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: conduit
+  labels:
+    app.kubernetes.io/name: conduit
+    app.kubernetes.io/component: engine
+spec:
+  # Replicas share the work through leases in PostgreSQL; any number may run.
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: conduit
+      app.kubernetes.io/component: engine
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: conduit
+        app.kubernetes.io/component: engine
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "18301"
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: conduit
+      automountServiceAccountToken: false
+      # conduitd drains for up to 20 s after SIGTERM; this leaves it a margin.
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: conduit
+              app.kubernetes.io/component: engine
+      containers:
+        - name: conduitd
+          image: conduit
+          args: ["run", "--config", "/etc/conduit/conduit.yaml"]
+          env:
+            - name: CONDUIT_ACTOR
+              value: conduitd
+          envFrom:
+            - secretRef:
+                name: conduit-secrets
+          ports:
+            - name: public
+              containerPort: 18300
+            - name: admin
+              containerPort: 18301
+          # Liveness only says the process answers. Readiness includes the
+          # database and the schema version; a node that is draining fails it
+          # before it stops serving.
+          startupProbe:
+            httpGet: {path: /healthz, port: admin}
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: {path: /healthz, port: admin}
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: /readyz, port: admin}
+            periodSeconds: 5
+            failureThreshold: 2
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/conduit
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: conduit-config
+            items:
+              - {key: conduit.yaml, path: conduit.yaml}
+              - {key: schema.yaml, path: schema.yaml}
+              - {key: pipeline-client.yaml, path: pipelines/client.yaml}

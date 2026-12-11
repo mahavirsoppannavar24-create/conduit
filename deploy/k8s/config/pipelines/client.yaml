@@ -1,0 +1,96 @@
+# A company becomes a client when the CRM marks it as a customer. From then
+# on the accounting customer, the onboarding task and the operations row
+# follow it, and edits in any system flow back through the canonical record.
+apiVersion: conduit/v1
+kind: Pipeline
+name: client-onboarding
+tenant: example-agency
+version: 1
+entity: client
+delete_policy: tombstone
+default_policy: {conflict: manual}
+policies:
+  # The CRM is the system of record for the client's name; the same field
+  # edited elsewhere is overwritten rather than parked for review.
+  name:   {conflict: authoritative, system: crm}
+  # Both ends are edited by hand; the later edit wins.
+  domain: {conflict: last_writer}
+members:
+  - connection: crm
+    object: companies
+    origin: true
+    # Only companies that are customers enter the pipeline; a company that
+    # was linked earlier stays linked if its stage changes.
+    filter: {field: stage, op: eq, value: customer}
+    identity: {path: properties.conduit_id}
+    match:
+      - {key: domain, field: domain}
+    fields:
+      - {field: name, path: properties.name}
+      - {field: domain, path: properties.domain, transform: [trim, lower]}
+      - field: stage
+        path: properties.lifecyclestage
+        direction: in
+        transform:
+          - map:
+              subscriber: lead
+              lead: lead
+              marketingqualifiedlead: lead
+              salesqualifiedlead: lead
+              opportunity: lead
+              other: lead
+              customer: customer
+              evangelist: customer
+            reverse:
+              lead: lead
+              customer: customer
+
+  - connection: books
+    object: Customer
+    create: {when: {field: stage, op: eq, value: customer}}
+    # QuickBooks name-list records cannot be deleted through the API;
+    # deactivating is the supported equivalent.
+    delete_action: deactivate
+    match:
+      - {key: name, field: name}
+    fields:
+      - {field: name, path: DisplayName}
+      - {field: balance, path: Balance, direction: in}
+      - {field: active, path: Active}
+
+  - connection: tasks
+    object: task
+    scope: {list_id: "901234567890"}
+    create: {when: {field: stage, op: eq, value: customer}}
+    identity: {path: "custom_fields[id=0a52c486-5f05-403b-b4fd-c512ff05131c].value"}
+    fields:
+      - {field: name, path: name, direction: out}
+
+  - connection: ops
+    object: clients
+    create: {when: {field: stage, op: eq, value: customer}}
+    delete_action: delete
+    identity: {path: conduit_id}
+    match:
+      - {key: domain, field: domain}
+    fields:
+      - {field: name, path: name}
+      - {field: domain, path: domain}
+      - {field: stage, path: stage}
+      - {field: balance, path: balance, direction: out}
+      - field: onboarded_at
+        path: onboarded_at
+        transform:
+          - timestamp_layout: "2006-01-02 15:04:05.999999999-07"
+
+  # Sign-up form submissions announce prospects before the CRM knows them.
+  # The record is created without a stage; when the CRM later reports a
+  # company with the same domain as a customer, it joins this record.
+  - connection: forms
+    object: client
+    origin: true
+    match:
+      - {key: domain, field: domain}
+    fields:
+      - {field: name, path: name, direction: in}
+      - {field: domain, path: domain, direction: in, transform: [trim, lower]}

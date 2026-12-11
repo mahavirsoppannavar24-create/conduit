@@ -1,0 +1,34 @@
+# Webhook and OAuth callback traffic. Expose it with the ingress or gateway of
+# the cluster at the address configured as http.public_base_url.
+apiVersion: v1
+kind: Service
+metadata:
+  name: conduit-public
+  labels:
+    app.kubernetes.io/name: conduit
+    app.kubernetes.io/component: public
+spec:
+  selector:
+    app.kubernetes.io/name: conduit
+    app.kubernetes.io/component: engine
+  ports:
+    - name: public
+      port: 18300
+      targetPort: public
+---
+# Metrics, liveness and readiness. Cluster-internal only.
+apiVersion: v1
+kind: Service
+metadata:
+  name: conduit-admin
+  labels:
+    app.kubernetes.io/name: conduit
+    app.kubernetes.io/component: admin
+spec:
+  selector:
+    app.kubernetes.io/name: conduit
+    app.kubernetes.io/component: engine
+  ports:
+    - name: admin
+      port: 18301
+      targetPort: admin

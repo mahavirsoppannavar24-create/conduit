@@ -1,0 +1,16 @@
+# Used by `docker build -f deploy/Dockerfile .` (BuildKit reads the file named
+# after the Dockerfile). Keeps secrets, build output and history out of the
+# build context.
+.git
+.github
+bin
+dist
+local
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.test
+*.out
+spec

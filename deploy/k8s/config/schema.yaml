@@ -1,0 +1,12 @@
+apiVersion: conduit/v1
+kind: CanonicalSchema
+version: 1
+entities:
+  client:
+    fields:
+      name:         {type: string, required: true}
+      domain:       {type: string}
+      stage:        {type: string, enum: [lead, customer, churned]}
+      balance:      {type: decimal}
+      active:       {type: bool, default: true}
+      onboarded_at: {type: timestamp}
