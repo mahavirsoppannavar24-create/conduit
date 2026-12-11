@@ -7,13 +7,13 @@ production measurement.
 
 The status falls into three groups:
 
-- **(a) Verified by automated tests in a local environment**: Go, PostgreSQL
+- (a) Verified by automated tests in a local environment: Go, PostgreSQL
   19 with `wal_level=logical`, Java for the model checker. No provider
   account was used.
-- **(b) Implemented against provider documentation but not exercised
-  against the live provider**, because that needs credentials or
+- (b) Implemented against provider documentation but not exercised
+  against the live provider, because that needs credentials or
   infrastructure.
-- **(c) Not executed**: container builds, Compose, Kubernetes (manifests
+- (c) Not executed: container builds, Compose, Kubernetes (manifests
   schema-checked offline only), CI.
 
 ## (a) Verified locally
@@ -68,32 +68,32 @@ times each), 2514 including subtests, none skipped.
 
 What the suite covers:
 
-- **Write-intent protocol and crash recovery.** `internal/engine` covers
+- `internal/engine` covers the write-intent protocol and crash recovery:
   every transition of the intent state machine, fencing after a lease
   takeover, and verification of uncertain outcomes. It also covers graceful
   shutdown: requests in flight finish and nothing new is sent, and once the
   drain timeout passes a request is recorded `UNKNOWN`. `tests/pgcrash`
   injects process crashes between protocol steps against PostgreSQL.
-- **Merge and planning.** `internal/core` has field-level three-way merge,
-  conflict policies and planning tests, including property-based tests.
-- **Capture.** `internal/capture`, `internal/intake` and `internal/ingress`
+- `internal/core` has field-level three-way merge, conflict policies and
+  planning tests, including property-based tests.
+- For capture, `internal/capture`, `internal/intake` and `internal/ingress`
   cover webhook hints, the fetcher's lease budget, deferral of identity
   resolution while a create is in flight, and backpressure. Webhook
   deliveries are acknowledged only after a durable commit.
-- **PostgreSQL connector.** `internal/connectors/postgres` runs against real
-  logical replication (`pgoutput`). It covers slot and publication handling,
+- The PostgreSQL connector tests in `internal/connectors/postgres` run
+  against real logical replication (`pgoutput`). They cover slot and publication handling,
   LSN checkpoints, TRUNCATE handling, and the `conduit_cdc_ack_lag_bytes`
   gauge.
-- **Store.** `internal/store/pgstore` covers queues, leases, the outbox,
+- `internal/store/pgstore` covers the store: queues, leases, the outbox,
   migrations and retention.
-- **OAuth and secrets.** `internal/oauth` and `internal/secrets` cover
+- For OAuth and secrets, `internal/oauth` and `internal/secrets` cover
   envelope encryption, refresh serialised across two connection pools,
   single-use authorization state, account checks of grants, and the lock
   order between refresh and authorization.
-- **Connections without a usable credential.** `internal/oauth` covers a
-  QuickBooks and a ClickUp connection that were never authorized: the
-  token lookup records `reauth_required` with the reason and makes no
-  refresh request, and an import makes the connection active again.
+- Connections without a usable credential are covered in several packages.
+  `internal/oauth` covers a QuickBooks and a ClickUp connection that were
+  never authorized: the token lookup records `reauth_required` with the
+  reason and makes no refresh request, and an import makes the connection active again.
   `internal/connstate` covers the one-time `WARN` and `INFO` lines and the
   per-process cache. `internal/engine` shows that an intent of such a
   connection is never failed or dead-lettered and that nothing is sent
@@ -126,7 +126,7 @@ What the suite covers:
     unleased fetch tasks of that connection due at once, leaving other
     connections and leased tasks alone (`internal/connstate`,
     `internal/store/pgstore`).
-- **Shared rate limiting.** `internal/ratelimit` covers PostgreSQL token
+- `internal/ratelimit` covers shared rate limiting with PostgreSQL token
   buckets under concurrent acquirers.
 
 ### Contract tests of the SaaS connectors
@@ -202,8 +202,8 @@ refresh before any request.
 
 In the `lag` profiles, the lookup-only target (the ClickUp model) has a
 visibility lag longer than the verification window. That is the documented
-residual window. Duplicates occur there, and every one was detected and
-reported as an identity dead letter. None was silent.
+residual window. Duplicates occur there; every one was detected and
+reported as an identity dead letter, and none went unreported.
 
 `TestSimulationDeterministic` checks that a seed reproduces the same run.
 
@@ -341,15 +341,15 @@ provider was contacted)"), `make test-short`, `make test`, `make e2e`,
 
 ## (b) Implemented against documentation, not exercised against the providers
 
-- **HubSpot CRM**: OAuth (authorize, token exchange, refresh, introspection
+- HubSpot CRM: OAuth (authorize, token exchange, refresh, introspection
   of `hub_id`), the account check through `/account-info/2026-09/details`,
   CRM object batch read, search, list, batch upsert by unique property,
   update, archive, v3 webhook signatures, and the rate-limit headers.
-- **QuickBooks Online**: OAuth with refresh-token rotation, the CDC
+- QuickBooks Online: OAuth with refresh-token rotation, the CDC
   endpoint and Query API fallback, `requestid` idempotency, `SyncToken`
   conditional updates, deactivation, webhook verifier-token signatures (both
   payload formats), and throttling behaviour.
-- **ClickUp**: Filtered Team Tasks polling, task reads, creates with the
+- ClickUp: Filtered Team Tasks polling, task reads, creates with the
   identity custom field and verification by custom-field lookup, field-wise
   updates, deletes, webhook signatures, and the rate-limit headers.
 
@@ -360,24 +360,24 @@ refresh-token grace periods and the visibility lag of lookup indexes. The
 residual-window argument for ClickUp creates depends on that lag; the model
 check and the simulation show what happens when it is exceeded.
 
-- **The OAuth browser flow**: authorize, then callback, run end to end only
+- The OAuth browser flow (authorize, then callback) was run end to end only
   against a local token server in tests, never with a provider's consent
   screen.
-- **OpenTelemetry export** to a collector: the exporter is configured by
+- OpenTelemetry export to a collector: the exporter is configured by
   `telemetry.otlp_endpoint`, but no collector was run. Prometheus metrics
   were scraped from `/metrics`.
 
 ## (c) Not executed
 
-- **Container image**: `deploy/Dockerfile` was not built.
-- **Compose**: `deploy/docker-compose.yml` was not started.
-- **Kubernetes**: the manifests under `deploy/k8s` were not applied to a
+- Container image: `deploy/Dockerfile` was not built.
+- Compose: `deploy/docker-compose.yml` was not started.
+- Kubernetes: the manifests under `deploy/k8s` were not applied to a
   cluster. They were checked offline only: `kubectl kustomize deploy/k8s`
   (kubectl v1.37.4) renders 9 resources, and
   `kubeconform -strict -kubernetes-version 1.37.0` reports all 9 valid
   against the Kubernetes API schemas. That shows the manifests are
   well-formed; it does not show that the pods start or pass their probes.
-- **CI**: the workflow in `.github/workflows/ci.yml` has not run.
+- CI: the workflow in `.github/workflows/ci.yml` has not run.
 
 `deploy/deploy_test.go`, which is part of `make test` and passed, checks
 these files statically. It checks:

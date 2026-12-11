@@ -131,10 +131,10 @@ func (t *turn) run() error {
 			// Waiting for configuration or an upgraded binary is an
 			// expected state during rollouts, not a fault.
 			next = t.w.o.Clock.Now().Add(t.w.o.Intents.DependencyRecheck.D)
-			t.w.log.Warn("entity turn waits for a configuration or version change", telemetry.AttrEntity, t.lease.Entity, "retry_at", next, "error", err)
+			t.w.log.Warn("entity turn waits for a configuration or version change", telemetry.AttrEntity, t.currentLease().Entity, "retry_at", next, "error", err)
 		} else {
 			next = t.w.o.Clock.Now().Add(t.w.jitter(t.w.o.Intents.BackoffBase.D))
-			t.w.log.Error("entity turn failed; retrying later", telemetry.AttrEntity, t.lease.Entity, "retry_at", next, "error", err)
+			t.w.log.Error("entity turn failed; retrying later", telemetry.AttrEntity, t.currentLease().Entity, "retry_at", next, "error", err)
 		}
 	}
 	if herr := t.hook(HookBeforeRelease, nil); herr != nil {

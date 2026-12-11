@@ -27,7 +27,7 @@ docker build -f deploy/Dockerfile --build-arg VERSION=1.0.0 -t conduit .
 
 ## Requirements
 
-- **PostgreSQL for Conduit's state.** One database holds the `conduit`
+- PostgreSQL for Conduit's state: one database holds the `conduit`
   schema. The role in `CONDUIT_DATABASE_URL` needs to create that schema
   when migrations run. Workers use `LISTEN/NOTIFY` on a dedicated session,
   so connect directly or through session pooling. Across any network that
@@ -35,15 +35,15 @@ docker build -f deploy/Dockerfile --build-arg VERSION=1.0.0 -t conduit .
   `sslrootcert` for a private CA): `sslmode=require` encrypts but does not
   authenticate the server, so it does not stop an active man-in-the-middle.
   The same applies to the DSNs of PostgreSQL members.
-- **PostgreSQL members** (the databases Conduit reads through CDC) need
+- PostgreSQL members (the databases Conduit reads through CDC) need
   `wal_level = logical`, a free replication slot and WAL sender per
   connection, and a role with `REPLICATION`. See
   [integrations.md](integrations.md#postgresql-kind-postgres).
-- **Network.** Outbound HTTPS to the providers, and PostgreSQL to the state
-  and member databases. Inbound HTTPS to the public listener for webhooks
-  and OAuth callbacks, terminated by your ingress or load balancer. Keep the
-  admin listener internal.
-- **Time.** Run replicas with synchronised clocks. Leases use the database
+- Network access: outbound HTTPS to the providers, and PostgreSQL to the
+  state and member databases. Inbound HTTPS to the public listener for
+  webhooks and OAuth callbacks, terminated by your ingress or load balancer.
+  Keep the admin listener internal.
+- Clocks: run replicas with synchronised clocks. Leases use the database
   clock, but settle delays use process clocks (see
   [consistency-model.md](consistency-model.md#clocks)).
 
@@ -221,9 +221,9 @@ converges. Route your ingress to `conduit-public`, and set
 
 `.github/workflows/ci.yml` has two jobs:
 
-- **`go`**: starts PostgreSQL 19 with logical decoding, then runs
+- `go` starts PostgreSQL 19 with logical decoding, then runs
   `make fmt-check vet lint test build`.
-- **`deploy-definitions`**: builds the image, checks the Compose file with
+- `deploy-definitions` builds the image, checks the Compose file with
   `docker compose config`, and renders the Kubernetes manifests with
   `kubectl kustomize`.
 
@@ -234,9 +234,9 @@ at a pinned version).
 
 ### Health
 
-- **`GET /healthz`** returns `ok` while the process answers. It is
+- `GET /healthz` returns `ok` while the process answers. It is
   liveness only and deliberately ignores dependencies.
-- **`GET /readyz`** returns JSON:
+- `GET /readyz` returns JSON:
   `{"ready":…,"checks":{"config","database","migrations","serving"},"errors":{…}}`.
   It answers 503 unless the database answers, the schema is at the
   binary's migration head, the configuration is loaded and the process is

@@ -12,7 +12,7 @@ Conduit ships five connector kinds. This document lists, for each one:
 The effect guarantees and residual windows per connector are summarised in
 [consistency-model.md](consistency-model.md#per-connector-effect-guarantees).
 
-**Verification status.** The HubSpot, QuickBooks Online and ClickUp
+The HubSpot, QuickBooks Online and ClickUp
 connectors are implemented against the providers' published API references.
 They have been tested with HTTP test servers that reproduce the documented
 request and response formats, error bodies, rate headers and webhook
@@ -28,7 +28,7 @@ logical replication.
 
 A connector exposes only what is configured. A connection without `poll`
 does not poll, and a connection without `webhook` has no webhook endpoint.
-Nothing is emulated.
+Conduit does not emulate a missing capability.
 
 `conduitctl mapping validate` prints each connection's capabilities:
 
@@ -153,7 +153,7 @@ reconciliation of a new deployment. See
 
 ## HubSpot CRM (`kind: hubspot`)
 
-**What it does.** It synchronises CRM objects: `companies`, `contacts`,
+The connector synchronises CRM objects: `companies`, `contacts`,
 `deals`, and custom objects addressed by name or by `objectTypeId`.
 
 | Operation | Request |
@@ -168,7 +168,7 @@ reconciliation of a new deployment. See
 
 `{prefix}` defaults to `/crm/v3/objects`.
 
-**Prerequisite.** Each synchronised object type needs a custom property of
+Each synchronised object type needs a custom property of
 type string with unique values (`hasUniqueValue: true`) that holds the
 Conduit entity id. The default property name is `conduit_id`. The connector
 checks it through `GET /crm/v3/properties/{type}/{property}` at start-up and
@@ -177,7 +177,7 @@ missing, not unique or not a string, writes and lookups of that type fail as
 `Unavailable` with a precise message, and the check is repeated after
 5 minutes. Without a unique property, upserts would not be idempotent.
 
-**Settings.**
+Settings:
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -191,7 +191,7 @@ missing, not unique or not a string, writes and lookups of that type fail as
 | `app_type` | from `auth.type` | `public` (OAuth app) or `private` (static token); selects the default burst limit. |
 | `webhook_versions` | `[v3]` | Accepted signature versions. `v1` and `v2` sign no timestamp and can be replayed. |
 
-**Authentication.**
+Authentication:
 
 - With `auth.type: oauth2` (public app), the authorize URL is
   `https://app.hubspot.com/oauth/authorize` and the token URL is
@@ -204,7 +204,7 @@ missing, not unique or not a string, writes and lookups of that type fail as
 - With `auth.type: token` (private app), the access token is sent as a
   Bearer token.
 
-**Webhooks.** Configure the app's webhook target as above. `webhook.secret`
+Webhooks: configure the app's webhook target as above. `webhook.secret`
 is the app's client secret.
 
 - A v3 signature is base64 HMAC-SHA256 over method, URI, body and timestamp.
@@ -217,7 +217,7 @@ is the app's client secret.
   claims the merged-away ids are gone; the fetch decides either way.
 - The dedupe key is `subscriptionType|objectId|propertyName|occurredAt|eventId`.
 
-**Rate limits.** Requests draw from two buckets:
+Requests draw from two rate-limit buckets:
 
 - `hubspot:{portal}:burst`: 110 per 10 s for public apps, 100 per 10 s for
   private apps. Override it with `rate_limits.burst`.
@@ -232,7 +232,7 @@ the bucket named by the body's `policyName`:
 - `SECONDLY`: for 1 s;
 - `DAILY`: until the next UTC midnight.
 
-**Failure classification.**
+Failure classification:
 
 | Response | Class |
 |---|---|
@@ -254,10 +254,10 @@ Errors inside a 207 batch response map by category:
 | `RATE_LIMITS` | `Retryable` |
 | any other | `Uncertain` |
 
-**Guarantees.** Creates are effectively once. Updates are unconditional, so
+Creates are effectively once. Updates are unconditional, so
 last write wins at HubSpot.
 
-**Not confirmed.**
+Not confirmed:
 
 - Whether the date-versioned object paths accept the same bodies as
   `/crm/v3/objects`. The prefix is configurable for that reason.
@@ -284,7 +284,7 @@ last write wins at HubSpot.
 
 ## QuickBooks Online (`kind: qbo`)
 
-**What it does.** It synchronises the name-list entities `Customer`,
+The connector synchronises the name-list entities `Customer`,
 `Vendor` and `Employee`. These entities share a unique `DisplayName`,
 `Active`, `SyncToken`, CDC and webhook support. Other entities are rejected
 when the configuration is loaded. All paths are under
@@ -300,7 +300,7 @@ when the configuration is loaded. All paths are under
 | Update | Sparse update with `Id`, `SyncToken` = base version, `sparse: true`, and `requestid`. |
 | Delete | `delete_action: deactivate`: sparse update with `Active: false`. Name-list entities cannot be hard-deleted through the API. |
 
-**Settings.**
+Settings:
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -311,7 +311,7 @@ when the configuration is loaded. All paths are under
 | `inactive_as_deleted` | `true` | Report `Active=false` records as tombstones. |
 | `api_base` | per environment | HTTPS override of the API host. |
 
-**Authentication.** Only `auth.type: oauth2` is supported.
+Only `auth.type: oauth2` is supported.
 
 - The authorize URL is `https://appcenter.intuit.com/connect/oauth2`, with
   scope `com.intuit.quickbooks.accounting` by default.
@@ -323,7 +323,7 @@ when the configuration is loaded. All paths are under
   stored as the refresh expiry.
 - The callback's `realmId` must equal `settings.realm_id`.
 
-**Webhooks.** `webhook.secret` is the app's verifier token from the Intuit
+For webhooks, `webhook.secret` is the app's verifier token from the Intuit
 developer dashboard.
 
 - `intuit-signature` is base64 HMAC-SHA256 of the raw body. No timestamp is
@@ -338,7 +338,7 @@ developer dashboard.
   connections share one app, each connection's endpoint must receive the
   notifications; otherwise use one app per connection.
 
-**Rate limits.** Two buckets apply:
+Two rate-limit buckets apply:
 
 - `qbo:{realm}:minute`: 500 per minute.
 - `qbo:{realm}:second`: 10 per second.
@@ -347,7 +347,7 @@ Override them with `rate_limits.minute` and `rate_limits.second`.
 `max_in_flight` (default 4) bounds concurrency per process. A 429 pauses
 both buckets for 60 s, or longer if `Retry-After` says so.
 
-**Failure classification.** Fault codes are checked before fault types:
+For failure classification, fault codes are checked before fault types:
 
 | Response | Class |
 |---|---|
@@ -362,7 +362,7 @@ both buckets for 60 s, or longer if `Retry-After` says so.
 
 A fault inside a 2xx body is classified as a 400.
 
-**Guarantees.**
+Guarantees:
 
 - Creates are effectively once while `DisplayName` identifies the record.
 - Updates are conditional on `SyncToken`.
@@ -375,7 +375,7 @@ letter (`duplicate_unresolved`) instead of cycling. A customer created
 outside Conduit with the same `DisplayName` is adopted as the entity's
 record by the lookup.
 
-**Not confirmed.**
+Not confirmed:
 
 - The de-duplication window of `requestid`. Conduit never relies on it
   alone.
@@ -397,7 +397,7 @@ record by the lookup.
 
 ## ClickUp (`kind: clickup`)
 
-**What it does.** It synchronises tasks (object type `task`) in the lists
+The connector synchronises tasks (object type `task`) in the lists
 named by `settings.list_ids`. Mapping paths can address custom fields with
 selectors, for example `custom_fields[id=<field id>].value`.
 
@@ -411,10 +411,10 @@ selectors, for example `custom_fields[id=<field id>].value`.
 | Update | `PUT /v2/task/{id}` for standard fields, then `POST` or `DELETE /v2/task/{id}/field/{field_id}` for each custom field. A failure after any request succeeded is `Uncertain` (partially applied); verification compares field by field. |
 | Delete | `delete_action: delete`, `DELETE /v2/task/{id}`. |
 
-**Prerequisite.** A custom field of type text on the configured lists holds
+A custom field of type text on the configured lists holds
 the entity id. Its UUID goes in `identity_field_id`.
 
-**Settings.**
+Settings:
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -426,7 +426,7 @@ the entity id. Its UUID goes in `identity_field_id`.
 | `poll_reverse` | `true` | Initial `reverse` flag for `order_by=updated`; see below. |
 | `api_base` | `https://api.clickup.com/api` | API base. Must use https; plain http is accepted only for loopback hosts. |
 
-**Authentication.**
+Authentication:
 
 - `auth.type: token`: a personal token (`pk_…`), sent as
   `Authorization: <token>`.
@@ -436,7 +436,7 @@ the entity id. Its UUID goes in `identity_field_id`.
   do not expire and come without a refresh token, so a rejected token marks
   the connection `reauth_required`.
 
-**Webhooks.** `webhook.secret` is the secret ClickUp returns when the
+For webhooks, `webhook.secret` is the secret ClickUp returns when the
 webhook is created.
 
 - `X-Signature` is hex HMAC-SHA256 of the raw body. No timestamp is signed.
@@ -445,7 +445,7 @@ webhook is created.
 - The dedupe key is `event|task_id|history_items[0].id`, or the body's
   SHA-256 when there are no history items.
 
-**Rate limits.** ClickUp limits requests per token, so there is one bucket
+ClickUp limits requests per token, so there is one bucket
 per token, sized by `rate_per_minute`; override it with
 `rate_limits.minute`. For a personal token the key is
 `clickup:tok-{first 16 hex digits of the token's SHA-256}:minute`, so
@@ -455,7 +455,7 @@ each connection holds its own grant.
 `X-RateLimit-Limit`, `-Remaining` and `-Reset` feed the bucket. An exhausted
 window or a 429 pauses the bucket until the reset time.
 
-**Failure classification.**
+Failure classification:
 
 | Response | Class |
 |---|---|
@@ -466,7 +466,7 @@ window or a 429 pauses the bucket until the reset time.
 | 5xx on a write | `Uncertain` |
 | 5xx on a read | `Retryable` |
 
-**Guarantees.**
+Guarantees:
 
 - Creates are at least once. The lookup-only mechanism uses a 60 s settle
   delay and two spaced lookups. A duplicate is possible if the custom-field
@@ -474,7 +474,7 @@ window or a 429 pauses the bucket until the reset time.
   detected and reported.
 - Updates are unconditional, so last write wins per request.
 
-**Not confirmed.**
+Not confirmed:
 
 - Which direction `reverse=true` yields for `order_by=updated`. The
   connector checks the order of every page. A descending page flips the
@@ -500,7 +500,7 @@ window or a 429 pauses the bucket until the reset time.
 
 ## PostgreSQL (`kind: postgres`)
 
-**What it does.** It synchronises rows of configured tables. Each table is
+The connector synchronises rows of configured tables. Each table is
 one object type, with a single-column primary key as the external id.
 Changes are captured through logical replication (`pgoutput`) when a
 publication is configured. Writes are single SQL statements.
@@ -519,7 +519,7 @@ Values are read in text format and written through server-side casts to the
 column type. Session settings are pinned on every connection: `DateStyle`
 ISO, `TimeZone` UTC, ISO 8601 intervals, and hex `bytea`.
 
-**Prerequisites.**
+Prerequisites:
 
 - `wal_level = logical` on the server, if CDC is used.
 - A role with `LOGIN`, `REPLICATION` (for CDC), and `SELECT`, `INSERT`,
@@ -534,7 +534,7 @@ ISO, `TimeZone` UTC, ISO 8601 intervals, and hex `bytea`.
 
 `examples/agency-onboarding/ops-db/schema.sql` shows a complete setup.
 
-**Settings.**
+Settings:
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -548,9 +548,9 @@ ISO, `TimeZone` UTC, ISO 8601 intervals, and hex `bytea`.
 | `tables.<type>.identity_column` | | Column holding the entity id. Needed for creates and identity markers. |
 | `tables.<type>.columns` | | Columns that are read and written. |
 
-**Authentication.** `auth.type: none`; credentials are in the DSN.
+Authentication is `auth.type: none`; credentials are in the DSN.
 
-**Failure classification.** Each write is a single statement in an implicit
+Each write is a single statement in an implicit
 transaction, so the server's answer is decisive:
 
 - An `ERROR` response means the statement was rolled back. Transient
@@ -563,7 +563,7 @@ transaction, so the server's answer is decisive:
 - A failure to obtain a connection is `Retryable`.
 - Reads are never `Uncertain`.
 
-**Resynchronisation.** These conditions report `ErrResyncRequired`:
+These conditions report `ErrResyncRequired`:
 
 - a missing or invalidated slot;
 - a `TRUNCATE` of a synchronised table, which is committed with a position
@@ -572,17 +572,17 @@ transaction, so the server's answer is decisive:
 The cursor is parked, reconciliation runs, and the stream resumes from the
 slot's confirmed position.
 
-**Not exercised.** The `streaming` and `binary` pgoutput options are not
+The `streaming` and `binary` pgoutput options are not
 used. Partitioned tables and `publish_via_partition_root` are not tested.
 
 ## Generic signed webhook (`kind: webhook`)
 
-**What it does.** It accepts records pushed by any system that signs its
+The connector accepts records pushed by any system that signs its
 webhooks. It is ingress only: there is no fetch, poll or write. Each
 delivery carries the record itself as a snapshot, which intake observes in
 the ingress transaction.
 
-**Settings.**
+Settings:
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -596,22 +596,23 @@ the ingress transaction.
 | `objects.<type>.modified_pointer` | | JSON pointer to an RFC 3339 modification time, used by `last_writer`. |
 | `objects.<type>.deleted_types` | | Event types that announce deletion. |
 
-**Authentication.** `auth.type: none`. `webhook.secret` holds the signing
+Authentication is `auth.type: none`. `webhook.secret` holds the signing
 secret.
 
-- **`standard_webhooks`** follows the Standard Webhooks specification. It
+- `standard_webhooks` follows the Standard Webhooks specification. It
   uses the headers `webhook-id`, `webhook-timestamp` and
   `webhook-signature`. The signed content is `id.timestamp.body`, with
   HMAC-SHA256 keyed by the base64-decoded secret after the `whsec_` prefix.
   The secret must decode to 24 to 64 bytes. Any matching `v1` entry passes.
   The timestamp must be within `webhook.tolerance`. The dedupe key is
-  `webhook-id`. The specification's published test vector is part of the test suite.
-- **`hmac_sha256_hex`** is hex HMAC-SHA256 of the raw body. An optional
+  `webhook-id`. The specification's published test vector is part of the test
+  suite.
+- `hmac_sha256_hex` is hex HMAC-SHA256 of the raw body. An optional
   `sha256=` prefix is accepted, and case does not matter. The dedupe key is
   the SHA-256 of the body. No timestamp is signed, so replays are bounded
   only by the retention of the inbox (`retention.inbox`). This scheme is not
   a published standard.
 
-**Failure behaviour.** A payload without a parsable id or version is
+A payload without a parsable id or version is
 rejected with 400. Ordering relies on the version, so the source must
 increase it monotonically per record.

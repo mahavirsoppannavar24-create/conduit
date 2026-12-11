@@ -205,28 +205,29 @@ slot, or a `TRUNCATE` of a synchronised table, results in
 `Observe` runs inside the capture transaction and resolves a record in this
 order:
 
-1. **Version check.** If the latest captured event for the same record has a
-   higher version, the record is stale and nothing is written. The same
+1. If the latest captured event for the same record has a higher version,
+   the record is stale and nothing is written. An event with the same
    version, kind and content is a duplicate.
-2. **Existing link.** The event is appended to the linked entity.
-3. **Identity marker.** If the member has an identity path (for example a
+2. If the record is already linked, the event is appended to the linked
+   entity.
+3. If the member has an identity path (for example a
    `conduit_id` property or custom field) and the value names an entity of
    this pipeline that has no record in this member yet, the record is linked
    to it. A marker naming an entity that already has a different record in
    this member is an identity conflict. The record is stored as unmatched
    (`ambiguous`) and dead-lettered.
-4. **Filter.** A record outside the member's filter is unmatched
+4. A record outside the member's filter is unmatched
    (`out_of_scope`). The filter gates entry only, so linked records stay
    linked.
-5. **Natural keys.** Transaction advisory locks are taken on the key values
+5. For natural keys, transaction advisory locks are taken on the key values
    in sorted order, then entities are looked up by key in priority order.
    Exactly one candidate is linked. Several candidates make the record
    unmatched (`ambiguous`).
-6. **Deferral.** A member without an identity marker (QuickBooks) that has a
+6. A member without an identity marker (QuickBooks) that has a
    create in flight defers resolution and re-fetches the record later
    (default 30 s). A record created by Conduit whose response was lost must
    not become a second entity.
-7. **Creation.** An origin member creates the entity, publishes its natural
+7. An origin member creates the entity, publishes its natural
    keys at once (so a concurrent record from another member resolves to it
    once this transaction commits), links the record and appends the event.
 8. Otherwise the record is unmatched (`no_origin`). Its latest snapshot is
@@ -318,12 +319,12 @@ else:                                        concurrent change: apply policy
 
 The conflict policies are:
 
-- **`authoritative` with a system S.** If `m` is S, its value is taken.
+- `authoritative` with a system S: if `m` is S, its value is taken.
   Otherwise C is kept and the planner rewrites `m`.
-- **`last_writer`.** The later provider modification time wins. If the
-  times are equal or either is unknown, the value from the connection id
-  that sorts first wins.
-- **`manual`** (the default). C is kept and a conflict is opened with the
+- `last_writer`: the later provider modification time wins. If the times
+  are equal or either is unknown, the value from the connection id that
+  sorts first wins.
+- `manual` (the default): C is kept and a conflict is opened with the
   base and the candidates. While the conflict is open, the field is held:
   it is not planned to any member, and further observations only update the
   candidates. `conduitctl conflicts resolve` releases the field.
@@ -406,13 +407,13 @@ in `conduitctl status` and in the `conduit_intents{state="unknown"}` gauge.
 
 Verification works as follows:
 
-- An **UNKNOWN create** is verified with `LookupByIdentity` by entity id or
+- An UNKNOWN create is verified with `LookupByIdentity` by entity id or
   natural key. A found record is linked and the intent is applied. An empty
   lookup is trusted only after `sent_at + settle delay`. For lookup-only
   targets (ClickUp), it must also be confirmed by a second empty lookup one
   settle delay later. The intent then returns to `PLANNED` with the same id,
   so a request-id target de-duplicates the resend.
-- An **UNKNOWN update or delete** is verified with `Fetch`. If the record
+- An UNKNOWN update or delete is verified with `Fetch`. If the record
   shows the patch, or is gone for a delete, the intent is applied. If it
   shows other content, the intent is superseded and the record is appended
   as an observation, so the merge decides what to write next. The old patch
@@ -613,33 +614,33 @@ the connection.
 
 ## Schema evolution and replay
 
-- **Canonical schema.** `version` must increase when the schema changes.
+- The canonical schema's `version` must increase when the schema changes.
   Adding fields, renaming with `renamed_from`, removing fields, widening
   enums and changing `required` or defaults are compatible. Kind changes,
   enum narrowing and removed entity types are breaking. Entity fields are
   upcast when read: renamed keys are moved, defaults filled and removed
   fields dropped.
-- **Pipelines.** `version` must increase when the document changes.
+- A pipeline's `version` must increase when the document changes.
   `conduitd` records every pipeline version at start and refuses a version
   number reused with different content. `conduitctl mapping diff` compares
   the files with the deployed version. It classifies each change as
   breaking, replay or safe, and previews the effect on sampled entities
   with a dry run that writes nothing.
-- **Replay.** `conduitctl replay` appends, for each link in scope, a copy of
+- `conduitctl replay` appends, for each link in scope, a copy of
   the record's latest observed event with origin `replay`. A replay
   re-derives only the fields whose current value came from that record.
   Values that came from other systems are not overwritten by a mapping
   change.
-- **Connector payloads.** Events carry a payload schema number, and
+- For connector payloads, events carry a payload schema number, and
   connectors may implement an upcaster. Every shipped connector still emits
   version 1.
 
 ## Decisions and trade-offs
 
-**PostgreSQL as log, queue and outbox; no broker.** The consistency argument
-needs "the state transition and the intents it produces commit atomically".
-A broker would still need a transactional outbox and a relay to provide
-that. The costs are:
+PostgreSQL serves as log, queue and outbox, and there is no broker. The
+consistency argument needs "the state transition and the intents it produces
+commit atomically". A broker would still need a transactional outbox and a
+relay to provide that. The costs are:
 
 - write amplification (an event, the work row and intent rows per change);
 - wake-up by polling or LISTEN/NOTIFY;
@@ -657,45 +658,45 @@ stream. LISTEN/NOTIFY only shortens idle waits; correctness never depends on
 it. `tests/bench` measures the engine's own ceiling against simulated
 targets, and its results belong in [verification.md](verification.md).
 
-**Hints, not payloads.** Reading the current record costs one request per
-change and buys immunity to webhook ordering and duplication. Generic
-webhooks are the exception: there is nothing to read back, so they must
+Webhooks are treated as hints instead of payloads. Reading the current
+record costs one request per change and buys immunity to webhook ordering
+and duplication. Generic webhooks are the exception: there is nothing to read back, so they must
 carry a monotonic version.
 
-**Shadow with `Value` and `Written` per path.** Provider normalisation is
+The shadow keeps `Value` and `Written` per path. Provider normalisation is
 absorbed without echo loops, and echo suppression works by content, without
 relying on actor ids.
 
-**Lanes with one write in flight, and supersession of PLANNED intents.**
+Lanes allow one write in flight, and newer plans supersede PLANNED intents.
 Each entity has a bounded number of intents, and a stale patch cannot race
 a newer plan to the same record.
 
-**Invariants in storage, not only in code.** A partial unique index allows
-one non-superseded create per lane in any state, forever
+Invariants are enforced in storage as well as in code. A partial unique
+index allows one non-superseded create per lane in any state, forever
 (`intents_one_create`). Further constraints allow one open conflict per
 field and one record per member per entity.
 
-**Global fence sequence.** Fences are never reused, so idle queue rows can
-be deleted.
+Fences come from one global sequence. They are never reused, so idle queue
+rows can be deleted.
 
-**Settle delay and double lookup for lookup-only creates.** The residual
-duplicate window is modelled in TLA+ instead of being hidden. One
-configuration shows when it is closed, and the other shows when it breaks.
+Lookup-only creates use a settle delay and a double lookup. The residual
+duplicate window is modelled explicitly in TLA+. One configuration shows
+when it is closed, and the other shows when it breaks.
 
-**Version 0 for PostgreSQL fetch and list.** A version read outside the
+PostgreSQL fetch and list use version 0. A version read outside the
 change stream could not be made consistent with commit LSNs. Such
 observations are compared by content only, and the CDC stream is
 authoritative for ordering.
 
-**Replay re-derives only fields that came from the replayed record.**
+Replay re-derives only fields that came from the replayed record.
 
-**Own forward-only migration runner.** It uses an advisory lock, checksums
-and one transaction per file, and needs no extra dependency.
+Conduit has its own forward-only migration runner. It uses an advisory lock,
+checksums and one transaction per file, and needs no extra dependency.
 
-**The CLI talks to the database.** There is no admin API to secure. Long
+The CLI talks to the database, so there is no admin API to secure. Long
 operations are queued and executed by `conduitd`, and every mutating command
 writes `conduit.audit_log`.
 
-**Default conflict policy `manual`.** Onboarding a system whose data differs
-loses nothing silently. Pipelines opt into `authoritative` or `last_writer`
+The default conflict policy is `manual`, so onboarding a system whose data
+differs loses nothing silently. Pipelines opt into `authoritative` or `last_writer`
 per field.

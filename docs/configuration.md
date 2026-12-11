@@ -382,16 +382,16 @@ conduitctl mapping diff --pipeline client-onboarding [--sample 20]
 
 The command classifies every difference from the deployed version:
 
-- **breaking:** a member removed, an identity path changed, a match key
+- breaking: a member removed, an identity path changed, a match key
   renamed, a field kind mismatch, a changed document without a version
   increase;
-- **replay:** an inbound binding added or its path or transforms changed, a
+- replay: an inbound binding added or its path or transforms changed, a
   match key added, a creating member added;
-- **safe:** outbound-only changes, policies, filters, scope.
+- safe: outbound-only changes, policies, filters, scope.
 
 It then previews the effect on sampled entities: canonical changes and the
-intents that would be planned. The preview is computed by a dry run and
-writes nothing.
+intents that would be planned. The preview is a dry run and writes
+nothing.
 
 The command exits non-zero for a version problem or preview errors. It
 exits zero for breaking findings, so read the report. Changes classed as

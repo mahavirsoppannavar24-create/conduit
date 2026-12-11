@@ -15,30 +15,30 @@ connector below, together with the residual window where one remains.
 
 ## Model and assumptions
 
-- **One database of record.** All of Conduit's state is in one PostgreSQL
-  database: events, links, shadows, intents, cursors, queues and
+- There is one database of record. All of Conduit's state is in one
+  PostgreSQL database: events, links, shadows, intents, cursors, queues and
   credentials. "Durably recorded" means committed in that database. The
   durability of a commit is PostgreSQL's (`synchronous_commit`, replication
   and backups are the operator's choice).
-- **Lease expiry is judged by the database clock.** Every state change of an
+- Lease expiry is judged by the database clock. Every state change of an
   entity is made in a transaction that first checks the lease fence.
-- **Provider reads are authoritative**, subject to each provider's
+- Provider reads are authoritative, subject to each provider's
   visibility lag. Conduit reads current state to learn what a record
   contains. It never infers state from a notification's payload, except
   generic webhook snapshots, which must carry a version.
-- **Error classification is conservative.** A connector reports `Retryable`
+- Error classification is conservative. A connector reports `Retryable`
   for a write only when the request provably did not reach the provider (the
   HTTP client saw no bytes written, a connection was never obtained, or the
   database rolled the statement back) or the provider documents the response
   as not applied (429). Everything else that is not a definite answer is
   `Uncertain`.
-- **Record versions are comparable only within one record.** A version of 0
+- Record versions are comparable only within one record. A version of 0
   means unknown. Such an observation is never stale and is compared by
   content only.
 
 ## Guarantees
 
-Each guarantee is listed with the mechanism that provides it and how it is
+Each guarantee below gives the mechanism that provides it and how it is
 checked. "Simulation" refers to `internal/sim`, which runs the production
 reducer, engine, intake, fetcher, poller and ingress handler against
 simulated systems with injected faults and checks invariants after
@@ -47,8 +47,8 @@ quiescence. "Crash tests" are `internal/engine` (on the in-memory store) and
 
 ### G1. Durable capture before acknowledgement
 
-**Statement.** Conduit acknowledges a change notification to its source only
-after the evidence is committed:
+Conduit acknowledges a change notification to its source only after the
+evidence is committed:
 
 - A webhook answered 2xx has had its inbox entries and fetch tasks, or its
   snapshot events, committed before the response is written.
@@ -61,24 +61,24 @@ after the evidence is committed:
 Every non-2xx webhook answer (401, 400, 413, 503) leaves nothing recorded,
 and the provider's own retry applies.
 
-**Exclusions, by design.** Some events are acknowledged but not recorded:
+By design, some events are acknowledged but not recorded:
 
 - events for object types that no pipeline maps;
 - events for other accounts in a shared delivery, such as another HubSpot
   portal or another QuickBooks realm, which are skipped so that the rest of
   the batch is not redelivered.
 
-**Checked by:** ingress tests (store failure answers 503 and records
+This is checked by ingress tests (store failure answers 503 and records
 nothing; duplicate deliveries are recorded once), cursor fencing cases of
 the store contract suite, the CDC connector and runner tests against real
-logical replication, the end-to-end test (a process restart applies a
-change made while it was down from the replication slot), and the crash
-recovery table in [architecture.md](architecture.md#crash-recovery).
+logical replication, the end-to-end test (a process restart applies a change
+made while it was down from the replication slot), and the crash recovery
+table in [architecture.md](architecture.md#crash-recovery).
 
 ### G2. Notifications are hints
 
-**Statement.** Duplicated, reordered, delayed or lost webhook notifications
-cannot cause a wrong field value:
+Duplicated, reordered, delayed or lost webhook notifications cannot cause a
+wrong field value:
 
 - A notification only schedules a read of the record's current state.
 - A duplicate with the same dedupe key is dropped by the inbox.
@@ -90,49 +90,50 @@ cannot cause a wrong field value:
 Generic webhooks carry the record itself. For them the guarantee holds only
 if the configured version field increases monotonically per record.
 
-**Checked by:** simulation (duplicate, reorder, delay and drop of
+This is checked by simulation (duplicate, reorder, delay and drop of
 notifications), ingress and intake tests.
 
 ### G3. Per-entity serial processing in commit order
 
-**Statement.** For each entity, at most one worker can commit at any time:
-every engine transaction checks that it holds the current fence, and a
-superseded holder's commits fail with nothing written. Events are folded in
-sequence order, sequence order equals commit order for that entity, and no
-committed event is skipped. Different entities are processed in parallel.
+For each entity, at most one worker can commit at any time: every engine
+transaction checks that it holds the current fence, and a superseded
+holder's commits fail with nothing written. Events are folded in sequence
+order, sequence order equals commit order for that entity, and no committed
+event is skipped. Different entities are processed in parallel.
 
 There is no ordering guarantee across entities.
 
-**Mechanism.** `FOR UPDATE SKIP LOCKED` claims, fences from a global
+The mechanism is `FOR UPDATE SKIP LOCKED` claims, fences from a global
 sequence that is never reused, and the work-row lock taken by every event
 insert (see [architecture.md](architecture.md#event-ordering)).
 
-**Checked by:** store contract suite (fencing, release generations, event
-order under concurrent intake on PostgreSQL), the TLA+ invariant
+This is checked by the store contract suite (fencing, release generations,
+event order under concurrent intake on PostgreSQL), the TLA+ invariant
 `FencedWritesOnly`, and the simulation invariant "AppliedSeq equals the
 entity's last event sequence" after quiescence.
 
 ### G4. Every outbound effect is a recorded intent
 
-**Statement.** Conduit makes no write to a target system unless a write
-intent for it is committed in state `SENDING` under the current fence, with
-a stable intent id. Every intent ends in exactly one terminal state:
-`APPLIED`, `SUPERSEDED` or `FAILED`. A `FAILED` intent always has a dead
-letter, and it returns to `PLANNED` only by operator requeue.
+Conduit makes no write to a target system unless a write intent for it is
+committed in state `SENDING` under the current fence, with a stable intent
+id. Every intent ends in exactly one terminal state: `APPLIED`, `SUPERSEDED`
+or `FAILED`. A `FAILED` intent always has a dead letter, and it returns to
+`PLANNED` only by operator requeue.
 
 Each intent is retried until it reaches a terminal state: at least once, and
 up to `intents.max_attempts` sends for definite retryable failures.
 Authentication failures do not count as attempts.
 
-**Checked by:** engine state-machine and crash tests, TLA+ `NoLostIntent`,
-and the simulation invariant "every intent is terminal after quiescence".
+This is checked by engine state-machine and crash tests, TLA+
+`NoLostIntent`, and the simulation invariant "every intent is terminal after
+quiescence".
 
 ### G5. Uncertain outcomes are verified, never guessed
 
-**Statement.** An intent whose send outcome is uncertain is in state
-`UNKNOWN`. This covers a timeout, a connection reset after the request was
-written, a 5xx answer to a write, or a worker that died between `SENDING`
-and recording an outcome. An `UNKNOWN` intent:
+An intent whose send outcome is uncertain is in state `UNKNOWN`. This covers
+a timeout, a connection reset after the request was written, a 5xx answer to
+a write, or a worker that died between `SENDING` and recording an outcome.
+An `UNKNOWN` intent:
 
 - is never resent before a verification read has shown the effect absent;
 - is never moved to `FAILED` without such a read;
@@ -150,62 +151,59 @@ blindly.
 If verification reads keep failing, the intent stays `UNKNOWN` with backoff.
 It is visible in `conduitctl status` and in `conduit_intents{state="unknown"}`.
 
-**Checked by:** the TLA+ model (lost responses, late application after a
+This is checked by the TLA+ model (lost responses, late application after a
 client timeout, crashes and takeovers at every step), engine crash tests,
 and simulation with apply-then-timeout faults.
 
 ### G6. No duplicate create in Conduit's own state
 
-**Statement.** For each entity and member there is at most one create
-intent that is not superseded, in any state, for the life of the entity.
-The database enforces this with the partial unique index
-`intents_one_create`. A create that was sent once is never superseded. Each
-entity has at most one linked record per member
-(`entity_links_one_per_member`).
+For each entity and member there is at most one create intent that is not
+superseded, in any state, for the life of the entity. The database enforces
+this with the partial unique index `intents_one_create`. A create that was
+sent once is never superseded. Each entity has at most one linked record per
+member (`entity_links_one_per_member`).
 
-Whether the target system can end up with two records is a separate
-question. It depends on the connector's create mechanism; see the table
+Whether the target system can end up with two records depends on the
+connector's create mechanism, which is given per connector in the table
 below.
 
-**Checked by:** migration and store contract tests, TLA+ `NoDuplicateCreate`
-(for the mechanisms and lag bounds of `IntentProtocol.cfg`), and the
-simulation invariant "at most one record per entity per member" in the
-default profile.
+This is checked by migration and store contract tests, TLA+
+`NoDuplicateCreate` (for the mechanisms and lag bounds of
+`IntentProtocol.cfg`), and the simulation invariant "at most one record per
+entity per member" in the default profile.
 
 ### G7. Shadow state is never ahead of an unverified write
 
-**Statement.** A link's shadow changes only on two occasions:
+A link's shadow changes only on two occasions:
 
 - an observation of the record;
 - an `APPLIED` outcome, from the write's response or from a verification
   read.
 
-A write that is `SENDING` or `UNKNOWN` never advances the shadow. The
-planner instead computes against an *effective base*, which is the shadow
-overlaid with the in-flight patches. Values in a write's response or
-verification read for paths the write did not patch are not absorbed into
-the shadow. The record is appended as an observation, so changes by other
-actors go through the merge and are not overwritten.
+A write that is `SENDING` or `UNKNOWN` never advances the shadow. The planner
+computes against an *effective base* instead, which is the shadow overlaid with the in-flight patches. Values in a write's
+response or verification read for paths the write did not patch are not
+absorbed into the shadow. The record is appended as an observation, so
+changes by other actors go through the merge and are not overwritten.
 
-**Checked by:** TLA+ `ShadowNotAheadOfUnverified`, core and engine tests.
+This is checked by TLA+ `ShadowNotAheadOfUnverified`, core and engine tests.
 
 ### G8. Echo suppression by content
 
-**Statement.** An observation of a record that equals the shadow plans no
-intent. The comparison is per path, against `Value` (what was last seen) or
-`Written` (what Conduit sent in the confirmed write that produced it), or
-against an in-flight patch of the same lane. This holds regardless of which
-actor the provider reports for the change. Provider normalisation of a
-value Conduit wrote (whitespace, case, number formatting) does not cause a
-rewrite loop.
+An observation of a record that equals the shadow plans no intent. The
+comparison is per path, against `Value` (what was last seen) or `Written`
+(what Conduit sent in the confirmed write that produced it), or against an
+in-flight patch of the same lane. This holds regardless of which actor the
+provider reports for the change. Provider normalisation of a value Conduit
+wrote (whitespace, case, number formatting) does not cause a rewrite loop.
 
-**Checked by:** core property tests (write, observe the echo, no new
+This is checked by core property tests (write, observe the echo, no new
 intent; provider normalisation), simulation.
 
 ### G9. Convergence
 
-**Statement.** Assume no new external changes are made and each target
-eventually answers requests definitively. Then:
+Assume no new external changes are made and each target eventually answers
+requests definitively. Then:
 
 - every intent eventually reaches a terminal state;
 - every live link's tracked outbound paths hold values in sync with the
@@ -226,7 +224,7 @@ Convergence is per field and per member. Conduit does not update several
 members atomically. Between the first and the last write of a change, the
 members disagree.
 
-**Checked by:** core property tests (quiescence, re-fold and planning
+This is checked by core property tests (quiescence, re-fold and planning
 idempotence, policy commutativity where the policy is commutative), and
 simulation (convergence of every live link after quiescence; conflicts open
 only on `manual` fields that were edited in two places).
@@ -248,8 +246,8 @@ crashes, lease expiry and fenced takeover. `IntentProtocol.cfg` bounds the
 lag within what two spaced lookups cover, and all invariants must hold.
 `IntentProtocolLag.cfg` uses a larger lag in lookup-only mode, and TLC must
 report a `NoDuplicateCreate` violation. `make tla-lag` fails if TLC does not
-find that counterexample, so the documented window cannot silently
-disappear from the model. The simulation's `lag` profile exercises the same
+find that counterexample, which keeps the documented window from silently
+disappearing from the model. The simulation's `lag` profile exercises the same
 window and requires every duplicate it produces to be detected.
 
 ## Deletes
@@ -258,11 +256,11 @@ Each member declares a `delete_action` (`archive` for HubSpot, `deactivate`
 for QuickBooks, `delete` for ClickUp and PostgreSQL). Each pipeline declares
 a `delete_policy`:
 
-- **`tombstone`.** A deleted record tombstones its link. Conduit stops
+- `tombstone`: a deleted record tombstones its link. Conduit stops
   writing to and never recreates a record in that member. Other members are
   not touched. If the record reappears (QuickBooks reactivation), the link is
   revived and merged against the old shadow.
-- **`propagate`.** A deletion in one member plans the configured delete
+- `propagate`: a deletion in one member plans the configured delete
   action for every other live member that has one.
 
 Under either policy, an entity whose links are all tombstoned is marked
